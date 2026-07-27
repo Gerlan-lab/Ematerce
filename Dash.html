@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Crédito Rural - Análise de Desempenho</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #1e3a8a;
+            --secondary-color: #3b82f6;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+        }
+        body {
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: #334155;
+        }
+        .navbar-custom {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .card-custom {
+            background-color: var(--card-bg);
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card-custom:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+        }
+        .kpi-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            font-weight: 600;
+        }
+        .kpi-value {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .filter-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+        .table-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .badge-linha {
+            background-color: #e0f2fe;
+            color: #0369a1;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navbar -->
+    <nav class="navbar navbar-dark navbar-custom py-3 mb-4">
+        <div class="container-fluid px-4">
+            <span class="navbar-brand mb-0 h1 fs-4 fw-bold">
+                <i class="fa-solid fa-chart-line me-2 text-warning"></i>Dashboard de Gestão e Desempenho de Crédito
+            </span>
+            <span class="text-light opacity-75 fs-6">Base de Dados de Crédito Rural</span>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4">
+        <!-- Filtros e Painel de Controle -->
+        <div class="card card-custom p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold m-0 text-primary">
+                    <i class="fa-solid fa-filter me-2"></i>Filtros de Pesquisa
+                </h5>
+                <button class="btn btn-outline-secondary btn-sm" onclick="resetFilters()">
+                    <i class="fa-solid fa-rotate-left me-1"></i>Limpar Filtros
+                </button>
+            </div>
+            <div class="row g-3">
+                <!-- Filtro por Ano -->
+                <div class="col-md-3">
+                    <label class="filter-label"><i class="fa-regular fa-calendar me-1"></i>Ano</label>
+                    <select id="filterAno" class="form-select" onchange="applyFilters()">
+                        <option value="">Todos os Anos</option>
+                    </select>
+                </div>
+                <!-- Filtro por Nome -->
+                <div class="col-md-3">
+                    <label class="filter-label"><i class="fa-solid fa-user me-1"></i>Nome do Proponente</label>
+                    <input type="text" id="filterNome" class="form-control" placeholder="Digite o nome..." oninput="applyFilters()">
+                </div>
+                <!-- Filtro por CPF -->
+                <div class="col-md-3">
+                    <label class="filter-label"><i class="fa-solid fa-id-card me-1"></i>CPF</label>
+                    <input type="text" id="filterCPF" class="form-control" placeholder="Digite o CPF..." oninput="applyFilters()">
+                </div>
+                <!-- Filtro por Linha de Crédito -->
+                <div class="col-md-3">
+                    <label class="filter-label"><i class="fa-solid fa-layer-group me-1"></i>Linha de Crédito</label>
+                    <select id="filterLinha" class="form-select" onchange="applyFilters()">
+                        <option value="">Todas as Linhas</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPIs Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="card card-custom p-3 border-start border-4 border-primary">
+                    <div class="kpi-title">Valor Total Contratado</div>
+                    <div class="kpi-value text-primary" id="kpiTotal">R$ 0,00</div>
+                    <div class="text-muted small mt-1" id="kpiTotalSub">Somatório das propostas</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-custom p-3 border-start border-4 border-success">
+                    <div class="kpi-title">Total de Propostas</div>
+                    <div class="kpi-value text-success" id="kpiCount">0</div>
+                    <div class="text-muted small mt-1">Registros encontrados</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-custom p-3 border-start border-4 border-warning">
+                    <div class="kpi-title">Ticket Médio por Proposta</div>
+                    <div class="kpi-value text-warning" id="kpiAvg">R$ 0,00</div>
+                    <div class="text-muted small mt-1">Média do valor contratado</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card card-custom p-3 border-start border-4 border-info">
+                    <div class="kpi-title">Total OTG Estimado</div>
+                    <div class="kpi-value text-info" id="kpiOTG">R$ 0,00</div>
+                    <div class="text-muted small mt-1">Encargos/Remuneração</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráficos -->
+        <div class="row g-3 mb-4">
+            <!-- Gráfico 1: Comparativo por Ano -->
+            <div class="col-lg-7">
+                <div class="card card-custom p-3 h-100">
+                    <h6 class="fw-bold text-dark mb-3">
+                        <i class="fa-solid fa-chart-column text-primary me-2"></i>Comparativo de Desempenho por Ano (R$)
+                    </h6>
+                    <div id="chartYearBar" style="height: 350px;"></div>
+                </div>
+            </div>
+            <!-- Gráfico 2: Distribuição por Linha de Crédito -->
+            <div class="col-lg-5">
+                <div class="card card-custom p-3 h-100">
+                    <h6 class="fw-bold text-dark mb-3">
+                        <i class="fa-solid fa-chart-pie text-success me-2"></i>Distribuição por Linha de Crédito
+                    </h6>
+                    <div id="chartLinhaPie" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <!-- Gráfico 3: Comparativo por Município -->
+            <div class="col-lg-12">
+                <div class="card card-custom p-3">
+                    <h6 class="fw-bold text-dark mb-3">
+                        <i class="fa-solid fa-city text-info me-2"></i>Desempenho por Município (R$)
+                    </h6>
+                    <div id="chartMunicipioBar" style="height: 300px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabela Detalhada -->
+        <div class="card card-custom p-4 mb-5">
+            <h6 class="fw-bold text-dark mb-3">
+                <i class="fa-solid fa-table me-2 text-secondary"></i>Detalhamento das Propostas
+            </h6>
+            <div class="table-responsive table-container">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light sticky-top">
+                        <tr>
+                            <th>Proponente</th>
+                            <th>CPF</th>
+                            <th>Ano</th>
+                            <th>Município</th>
+                            <th>Nº Proposta</th>
+                            <th>Linha de Crédito</th>
+                            <th class="text-end">Valor Proposta</th>
+                            <th class="text-end">OTG</th>
+                            <th>Safra</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Inserido dinamicamente via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de manipulação dos dados e interatividade -->
+    <script>
+        const rawData = [{"Proponente principal": "ADRIANA MOREIRA ARAUJO TORRES", "CPF": "048.129.515-18", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313810, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 8000.0, "OTG": 160.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "N\u00c3O", "Laudo 3": "N\u00c3O", "Vencimento": "2027-10-15", "Contato": ""}, {"Proponente principal": "ALINE LEAL DA SILVA", "CPF": "048.012.223-74", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314185, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANA OTILIA DUARTE DE SOUZA", "CPF": "003.140.753-64", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314062, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANGELA APARECIDA DA SILVA", "CPF": "049.635.323-36", "Ano": 2026, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314257, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIA ALVES DA SILVA", "CPF": "720.658.423-34", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314242, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIA BEZERRA DE SOUSA", "CPF": "030.470.633-70", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314136, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO ALVES DA SILVA FILHO", "CPF": "052.700.133-39", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313999, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO CELSON MARCAL DE ALENCAR", "CPF": "992.362.733-00", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314051, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO CORIOLANO DE ALENCAR", "CPF": "092.793.583-72", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313727, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 41389.0, "OTG": 827.78, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO CORIOLANO DE ALENCAR", "CPF": "092.793.583-72", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314700, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 30530.18, "OTG": 152.6509, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO CORIOLANO DE ALENCAR", "CPF": "092.793.583-72", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314284, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 33193.44, "OTG": 663.8688000000001, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO DIONIZIO DE SOUZA", "CPF": "731.429.563-87", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313786, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 8118.0, "OTG": 162.36, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO JAILSON DOS SANTOS OLIVEIRA", "CPF": "057.673.043-27", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416135, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 11898.0, "OTG": 237.96, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO PAULO DA SILVA", "CPF": "017.522.086-76", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313864, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 9000.0, "OTG": 180.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO PAZ PEREIRA E OLIVEIRA", "CPF": "007.714.913-01", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416086, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 30600.0, "OTG": 612.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ANTONIO SAMUEL COSMO FELIX", "CPF": "119.683.263-32", "Ano": 2025, "Munic\u00edpio": "ASSAR\u00c9", "Depend\u00eancia": 3953, "Banco": "BB", "N\u00famero da proposta": 395304793, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 95000.0, "OTG": 1900.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ASSIRINO DE SOUZA TORRES", "CPF": "064.941.304-02", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313808, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 8000.0, "OTG": 160.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "CICERA SANTOS DE OLIVEIRA", "CPF": "048.712.933-43", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416136, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 14900.0, "OTG": 298.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "CICERO BELISARIO DA COSTA", "CPF": "020.044.494-89", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416111, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 11948.0, "OTG": 238.96, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "CICERO FERREIRA DE SOUSA", "CPF": "256.664.498-50", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314131, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "CLAUDIO HENRIQUE DOS SANTOS FAUSTINO", "CPF": "084.681.443-98", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314339, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "CLAUDIO MARTINS DE SOUZA", "CPF": "885.195.973-00", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313772, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 6500.0, "OTG": 130.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "CLEIDE ANA PEDRINA DA CONCEICAO", "CPF": "043.581.793-04", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313841, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 17500.0, "OTG": 350.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "COSMA LIMA DA SILVA ALVES", "CPF": "731.497.563-91", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314032, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "DAMIAO ESTEVAO DE LIMA", "CPF": "001.305.206-32", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314005, "Linha de cr\u00e9dito": "GRUPO A", "Valor da proposta": 30345.0, "OTG": 606.9, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "DAMIAO FRANCISCO DA SILVA", "CPF": "043.977.063-79", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313775, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 8400.0, "OTG": 168.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "DANILO FRANCISCO DE SOUZA", "CPF": "105.376.493-60", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314070, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 8000.0, "OTG": 160.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "DAYANNE DE OLIVEIRA ANDRADE", "CPF": "062.954.033-01", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314197, "Linha de cr\u00e9dito": "GRUPO A", "Valor da proposta": 52500.0, "OTG": 1050.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ENOQUE BARBOSA DA SILVA", "CPF": "766.163.393-00", "Ano": 2024, "Munic\u00edpio": "ARARIPE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146415969, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 72000.0, "OTG": 1440.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ENOQUE BARBOSA DA SILVA", "CPF": "766.163.393-00", "Ano": 2025, "Munic\u00edpio": "ARARIPE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416191, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 54468.0, "OTG": 1089.3600000000001, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "FRANCINEIDE MARIA DE OLIVEIRA", "CPF": "922.834.623-04", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314036, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "FRANCISCO AISLAN DUARTE FREIRE", "CPF": "037.880.413-82", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416090, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 71121.33, "OTG": 1422.4266, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "FRANCISCO CHAGAS DE SOUSA", "CPF": "935.958.916-00", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314021, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "FRANCISCO DE SOUZA SOBRINHO", "CPF": "003.835.073-40", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313870, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "FRANCISCO GERALDO DE SOUSA", "CPF": "605.446.613-54", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314221, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "FRANCISCO JOSE DE MORAIS", "CPF": "885.652.463-53", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313833, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 11670.0, "OTG": 233.4, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "GEOVANE TERTO DA SILVA", "CPF": "053.517.363-65", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146415936, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 60000.0, "OTG": 1200.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "GERALDO FRANCISCO DE SOUSA", "CPF": "165.204.468-07", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314167, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "GILBERTO JOSE TELES DE OLIVEIRA", "CPF": "069.407.103-02", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314030, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "GIOVANE ALVES COSTA", "CPF": "050.950.653-47", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313790, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "GLEICIANA DA SILVA", "CPF": "074.485.223-45", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314610, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "GLEIDIANE FERREIRA DE SOUZA", "CPF": "600.247.263-03", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313866, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "HAMILTON ROSAL AMORIM", "CPF": "233.201.683-04", "Ano": 2026, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416262, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 25164.55, "OTG": 503.291, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "HAMILTON ROSAL AMORIM", "CPF": "233.201.683-04", "Ano": 2026, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416201, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 59160.0, "OTG": 1183.2, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "HERCULANO NOGUEIRA EDUARDO", "CPF": "031.141.773-90", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314013, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "HUGO LUIS BARBOSA", "CPF": "044.600.603-37", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314291, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "IREMAR RAIMUNDO DA SILVA", "CPF": "117.761.738-21", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314079, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 7000.0, "OTG": 140.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ISRAEL RIBEIRO RODRIGUES", "CPF": "059.538.183-94", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314596, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ITALO DUARTE DE MORAES", "CPF": "397.911.143-15", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416221, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 24885.51, "OTG": 497.7102, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "ITALO DUARTE DE MORAES", "CPF": "397.911.143-15", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416171, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 245000.0, "OTG": 4900.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JANIELLY RODRIGUES DA SILVA", "CPF": "070.052.273-52", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314309, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE ALEX ALVES BATISTA", "CPF": "620.147.893-04", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314287, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE CARNEIRO NETO", "CPF": "605.082.523-85", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313815, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE DA SILVA CAMPOS", "CPF": "479.663.787-72", "Ano": 2026, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314540, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE LOURISMAR DA SILVA", "CPF": "849.097.223-00", "Ano": 2025, "Munic\u00edpio": "ASSAR\u00c9", "Depend\u00eancia": 1020, "Banco": "BB", "N\u00famero da proposta": 102010463, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 99592.0, "OTG": 1991.8400000000001, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE MARIANO SOBRINHO", "CPF": "465.149.613-04", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416092, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 64260.0, "OTG": 1285.2, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE MAURICIO BATISTA PEREIRA", "CPF": "465.396.973-68", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314408, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE RAIMUNDO FILHO", "CPF": "573.379.693-68", "Ano": 2025, "Munic\u00edpio": "ANTONINA DO NORTE", "Depend\u00eancia": 3953, "Banco": "BB", "N\u00famero da proposta": 395304856, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE VALMIR DE MORAIS", "CPF": "903.523.353-00", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314426, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSIANE ALVES SOBRINHO", "CPF": "074.707.503-51", "Ano": 2026, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314439, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSIMAR BARBOSA DE SOUSA", "CPF": "022.055.123-58", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416039, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 24256.68, "OTG": 485.1336, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "LOURISMAR FRANCISCO MILITAO PEREIRA", "CPF": "057.696.514-66", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314616, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "LUCIENE DA SILVA FEITOZA ALVES", "CPF": "817.153.743-04", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416228, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 57500.0, "OTG": 1150.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "LUCIENE DA SILVA FEITOZA ALVES", "CPF": "817.153.743-04", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416162, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 79653.43, "OTG": 1593.0685999999998, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "LUIZ ANTONIO DE SALES SANTOS", "CPF": "164.492.228-24", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314132, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "LUIZ DOS SANTOS SILVA", "CPF": "275.309.138-24", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313784, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "LUIZ JANDSON DE MORAIS", "CPF": "052.541.823-77", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313801, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARCIANA FERNANDES DA CRUZ", "CPF": "057.982.153-69", "Ano": 2025, "Munic\u00edpio": "ANTONINA DO NORTE", "Depend\u00eancia": 3953, "Banco": "BB", "N\u00famero da proposta": 395304857, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARCONDES ALVES DA COSTA", "CPF": "532.067.623-91", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314377, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARIA DE FATIMA SANTANA", "CPF": "276.387.663-34", "Ano": 2025, "Munic\u00edpio": "ANTONINA DO NORTE", "Depend\u00eancia": 3953, "Banco": "BB", "N\u00famero da proposta": 395304855, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARIA ERINALDA DA SILVA", "CPF": "886.496.603-04", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314116, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARIA RINAIANE BASTOS NASCIMENTO", "CPF": "700.779.064-03", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313853, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARIA SEVERINA DA SILVA", "CPF": "055.042.503-90", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314259, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MARINALVA DE LOURDES SILVA", "CPF": "986.390.803-72", "Ano": 2024, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313777, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 14000.0, "OTG": 280.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MICAELE FERREIRA GONCALVES", "CPF": "048.872.183-03", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314118, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "MIKAELLY DE OLIVEIRA SILVA", "CPF": "627.732.573-67", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314556, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "NECI FRANCISCA DA CONCEICAO", "CPF": "987.321.963-34", "Ano": 2026, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314133, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 15000.0, "OTG": 300.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "RAFAEL DE SOUSA PASSOS", "CPF": "051.069.273-74", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314055, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "RAIMUNDO FERREIRA DOS SANTOS", "CPF": "055.055.138-75", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314015, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "RAIMUNDO NONATO BEZERRA DE SOUSA", "CPF": "325.599.173-00", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313813, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "RIVANDA OLIVEIRA DOS SANTOS", "CPF": "030.370.473-05", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416137, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 14788.0, "OTG": 295.76, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "TUANNE DA CONCEICAO ANDRADE", "CPF": "029.942.693-92", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313981, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 61200.0, "OTG": 1224.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "VERONICA LUIZA DA COSTA", "CPF": "001.698.773-02", "Ano": 2024, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313924, "Linha de cr\u00e9dito": "CUSTEIO", "Valor da proposta": 31810.9, "OTG": 636.2180000000001, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "VERONICA LUIZA DA COSTA", "CPF": "001.698.773-02", "Ano": 2025, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73313721, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 17937.5, "OTG": 358.75, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "VIOMAR ROSA BEZERRA", "CPF": "887.155.403-59", "Ano": 2025, "Munic\u00edpio": "CAMPOS SALES", "Depend\u00eancia": 733, "Banco": "BB", "N\u00famero da proposta": 73314044, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "OK", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "WELSON GOMES DA SILVA", "CPF": "112.320.954-51", "Ano": 2026, "Munic\u00edpio": "SALITRE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 146416227, "Linha de cr\u00e9dito": "+ ALIMENTOS", "Valor da proposta": 54000.0, "OTG": 1080.0, "Safra": "25/26", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}, {"Proponente principal": "JOSE APRIGIO DE ALENCAR", "CPF": "885.919.993-04", "Ano": 2024, "Munic\u00edpio": "ARARIPE", "Depend\u00eancia": 1464, "Banco": "BB", "N\u00famero da proposta": 159834723, "Linha de cr\u00e9dito": "GRUPO B", "Valor da proposta": 12000.0, "OTG": 240.0, "Safra": "24/25", "Laudo 1": "nan", "laudo 2": "nan", "Laudo 3": "nan", "Vencimento": "", "Contato": ""}];
+
+        function initSelects() {
+            const anos = [...new Set(rawData.map(d => d['Ano']))].sort();
+            const anoSelect = document.getElementById('filterAno');
+            anos.forEach(a => {
+                const opt = document.createElement('option');
+                opt.value = a;
+                opt.textContent = a;
+                anoSelect.appendChild(opt);
+            });
+
+            const linhas = [...new Set(rawData.map(d => d['Linha de crédito']))].sort();
+            const linhaSelect = document.getElementById('filterLinha');
+            linhas.forEach(l => {
+                const opt = document.createElement('option');
+                opt.value = l;
+                opt.textContent = l;
+                linhaSelect.appendChild(opt);
+            });
+        }
+
+        function formatCurrency(val) {
+            return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function applyFilters() {
+            const selectedAno = document.getElementById('filterAno').value;
+            const selectedNome = document.getElementById('filterNome').value.toLowerCase().trim();
+            const selectedCPF = document.getElementById('filterCPF').value.toLowerCase().trim();
+            const selectedLinha = document.getElementById('filterLinha').value;
+
+            const filtered = rawData.filter(d => {
+                const matchAno = !selectedAno || String(d['Ano']) === selectedAno;
+                const matchNome = !selectedNome || String(d['Proponente principal']).toLowerCase().includes(selectedNome);
+                const matchCPF = !selectedCPF || String(d['CPF']).toLowerCase().includes(selectedCPF);
+                const matchLinha = !selectedLinha || String(d['Linha de crédito']) === selectedLinha;
+                return matchAno && matchNome && matchCPF && matchLinha;
+            });
+
+            updateKPIs(filtered);
+            updateCharts(filtered);
+            updateTable(filtered);
+        }
+
+        function updateKPIs(data) {
+            const totalVal = data.reduce((acc, curr) => acc + (Number(curr['Valor da proposta']) || 0), 0);
+            const count = data.length;
+            const avgVal = count > 0 ? totalVal / count : 0;
+            const totalOTG = data.reduce((acc, curr) => acc + (Number(curr['OTG']) || 0), 0);
+
+            document.getElementById('kpiTotal').textContent = formatCurrency(totalVal);
+            document.getElementById('kpiCount').textContent = count;
+            document.getElementById('kpiAvg').textContent = formatCurrency(avgVal);
+            document.getElementById('kpiOTG').textContent = formatCurrency(totalOTG);
+        }
+
+        function updateCharts(data) {
+            // 1. Bar Chart by Year
+            const yearMap = {};
+            data.forEach(d => {
+                const ano = d['Ano'];
+                yearMap[ano] = (yearMap[ano] || 0) + (Number(d['Valor da proposta']) || 0);
+            });
+            const sortedYears = Object.keys(yearMap).sort();
+            const yearVals = sortedYears.map(y => yearMap[y]);
+
+            const traceYear = {
+                x: sortedYears,
+                y: yearVals,
+                type: 'bar',
+                marker: {
+                    color: '#3b82f6',
+                    borderRadius: 6
+                },
+                text: yearVals.map(v => formatCurrency(v)),
+                textposition: 'auto'
+            };
+
+            Plotly.newPlot('chartYearBar', [traceYear], {
+                margin: { t: 20, b: 40, l: 60, r: 20 },
+                xaxis: { title: 'Ano', type: 'category' },
+                yaxis: { title: 'Valor Total (R$)' },
+                responsive: true
+            }, {displayModeBar: false});
+
+            // 2. Pie Chart by Linha
+            const linhaMap = {};
+            data.forEach(d => {
+                const l = d['Linha de crédito'];
+                linhaMap[l] = (linhaMap[l] || 0) + (Number(d['Valor da proposta']) || 0);
+            });
+
+            const traceLinha = {
+                labels: Object.keys(linhaMap),
+                values: Object.values(linhaMap),
+                type: 'pie',
+                hole: 0.4,
+                marker: {
+                    colors: ['#1e3a8a', '#3b82f6', '#06b6d4', '#10b981', '#f59e0b']
+                }
+            };
+
+            Plotly.newPlot('chartLinhaPie', [traceLinha], {
+                margin: { t: 20, b: 20, l: 20, r: 20 },
+                responsive: true
+            }, {displayModeBar: false});
+
+            // 3. Bar Chart by Município
+            const munMap = {};
+            data.forEach(d => {
+                const m = d['Município'];
+                munMap[m] = (munMap[m] || 0) + (Number(d['Valor da proposta']) || 0);
+            });
+
+            const traceMun = {
+                x: Object.keys(munMap),
+                y: Object.values(munMap),
+                type: 'bar',
+                marker: {
+                    color: '#06b6d4',
+                    borderRadius: 6
+                },
+                text: Object.values(munMap).map(v => formatCurrency(v)),
+                textposition: 'auto'
+            };
+
+            Plotly.newPlot('chartMunicipioBar', [traceMun], {
+                margin: { t: 20, b: 40, l: 60, r: 20 },
+                xaxis: { title: 'Município' },
+                yaxis: { title: 'Valor Total (R$)' },
+                responsive: true
+            }, {displayModeBar: false});
+        }
+
+        function updateTable(data) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-4">Nenhum registro encontrado com os filtros selecionados.</td></tr>';
+                return;
+            }
+
+            data.forEach(d => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="fw-semibold text-dark">${d['Proponente principal'] || '-'}</td>
+                    <td>${d['CPF'] || '-'}</td>
+                    <td><span class="badge bg-secondary">${d['Ano'] || '-'}</span></td>
+                    <td>${d['Município'] || '-'}</td>
+                    <td>${d['Número da proposta'] || '-'}</td>
+                    <td><span class="badge-linha">${d['Linha de crédito'] || '-'}</span></td>
+                    <td class="text-end fw-bold text-success">${formatCurrency(Number(d['Valor da proposta']) || 0)}</td>
+                    <td class="text-end">${formatCurrency(Number(d['OTG']) || 0)}</td>
+                    <td>${d['Safra'] || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function resetFilters() {
+            document.getElementById('filterAno').value = '';
+            document.getElementById('filterNome').value = '';
+            document.getElementById('filterCPF').value = '';
+            document.getElementById('filterLinha').value = '';
+            applyFilters();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initSelects();
+            applyFilters();
+        });
+    </script>
+</body>
+</html>
